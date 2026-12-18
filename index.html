@@ -133,20 +133,27 @@ function botMove(){
 function startEngine(){
  if(engine)return;
  $('engineStatus').textContent='Загружаю Stockfish…';
+
  try{
-  const workerCode=`
-    self.Module = { locateFile: function(path) {
-      return 'https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/' + path;
-    }};
-    importScripts('https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.js');
-  `;
-  const blob=new Blob([workerCode],{type:'application/javascript'});
-  const url=URL.createObjectURL(blob);
-  engine=new Worker(url);
-  engine.onmessage=e=>handleEngineMessage(String(e.data));
-  engine.onerror=()=>{$('engineStatus').textContent='Не удалось загрузить движок. Проверьте интернет и обновите страницу.';engineReady=false;};
+  engine=new Worker('./stockfish-19-lite-single.js');
+
+  engine.onmessage=e=>{
+   handleEngineMessage(String(e.data));
+  };
+
+  engine.onerror=e=>{
+   console.error('Stockfish:',e);
+   $('engineStatus').textContent='Ошибка загрузки Stockfish';
+   engineReady=false;
+   botBusy=false;
+  };
+
   engine.postMessage('uci');
- }catch(e){$('engineStatus').textContent='Safari не смог запустить движок.'}
+
+ }catch(e){
+  console.error(e);
+  $('engineStatus').textContent='Safari не смог запустить движок';
+ }
 }
 function handleEngineMessage(line){
  if(line==='uciok'){engine.postMessage('isready');return}
